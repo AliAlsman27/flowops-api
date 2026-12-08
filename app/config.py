@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     database_user: str
     database_password: str
 
+    SECERET_KEY: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
     model_config = SettingsConfigDict(env_file=".env")
 
 
