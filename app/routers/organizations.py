@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 
@@ -183,3 +183,74 @@ def add_member(
     db.refresh(new_membership)
 
     return new_membership
+
+@router.delete(
+    "/{organization_id}/members/{user_id}",
+    status_code=204
+)
+def delete_member( user_id: int,
+    membership: models.Membership = Depends(
+        get_organization_membership
+    ),
+    db: Session = Depends(get_db)
+):
+     # Check current user's permissions
+    if membership.role not in (
+        OrganizationRole.OWNER,
+        OrganizationRole.ADMIN
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient permissions"
+        )
+
+    # Find the membership to delete
+    target = db.get(
+        models.Membership,
+        (user_id, membership.organization_id)
+    )
+
+    if target is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Member not found"
+        )
+
+    # Protect organization owner
+    if target.role == OrganizationRole.OWNER:
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot remove organization owner"
+        )
+
+    # Prevent admins from removing other admins
+    if (
+        membership.role == OrganizationRole.ADMIN
+        and target.role == OrganizationRole.ADMIN
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only owners can remove admins"
+        )
+
+    # Unassign tasks belonging to this organization
+    project_ids = select(models.Project.id).where(
+        models.Project.organization_id
+        == membership.organization_id
+    )
+
+    db.execute(
+        update(models.Task)
+        .where(
+            models.Task.project_id.in_(project_ids),
+            models.Task.assigned_to == user_id
+        )
+        .values(assigned_to=None)
+    )
+
+    db.delete(target)
+    db.commit()
+
+    return Response(status_code=204)
+
+    

@@ -234,3 +234,45 @@ class Task(Base):
     creator: Mapped[Optional["User"]] = relationship(
         foreign_keys=[created_by]
     )
+    comments: Mapped[list["Comment"]] = relationship(
+    back_populates="task",
+    cascade="all, delete-orphan",
+    passive_deletes=True
+)
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True
+    )
+
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"),
+        index=True
+    )
+
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        index=True
+    )
+
+    content: Mapped[str] = mapped_column(Text)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    task: Mapped["Task"] = relationship(
+        back_populates="comments"
+    )
+
+    user: Mapped[Optional["User"]] = relationship()

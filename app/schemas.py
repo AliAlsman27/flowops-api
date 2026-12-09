@@ -1,7 +1,7 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator, AwareDatetime
 from typing import Optional
-from pydantic import AwareDatetime
+
 
 
 
@@ -150,3 +150,43 @@ class TaskResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+
+class CommentCreate(BaseModel):
+    content: str = Field(
+        min_length=1,
+        max_length=5000
+    )
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str):
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Comment cannot be empty")
+
+        return value
+
+
+class CommentUpdate(CommentCreate):
+    pass
+
+
+class CommentAuthor(BaseModel):
+    id: int
+    full_name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommentResponse(BaseModel):
+    id: int
+    task_id: int
+    user_id: Optional[int]
+    content: str
+    created_at: datetime
+    updated_at: datetime
+    user: Optional[CommentAuthor]
+
+    model_config = ConfigDict(from_attributes=True)

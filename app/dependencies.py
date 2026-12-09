@@ -7,9 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import User
+from app.models import User, Membership, Project, Task, Comment
 from app.security import ALGORITHM
-from app.models import Membership, Project, Task
 from app.enums import OrganizationRole
 
 
@@ -136,3 +135,33 @@ def get_task_access(
         )
 
     return task, membership
+
+def get_comment_access(
+    comment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    comment = db.get(Comment, comment_id)
+
+    if comment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Comment not found"
+        )
+
+    organization_id = (
+        comment.task.project.organization_id
+    )
+
+    membership = db.get(
+        Membership,
+        (current_user.id, organization_id)
+    )
+
+    if membership is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Comment not found"
+        )
+
+    return comment, membership
