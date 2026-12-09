@@ -5,6 +5,7 @@ from app.schemas import UserResponse
 from app.dependencies import get_current_user
 
 
+
 router = APIRouter(
     prefix="/users",
     tags=["Users"]

@@ -1,6 +1,11 @@
 from datetime import datetime
-
 from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from typing import Optional
+from pydantic import AwareDatetime
+
+
+
+from app.enums import OrganizationRole, TaskStatus, TaskPriority
 
 
 class UserCreate(BaseModel):
@@ -22,3 +27,126 @@ class UserResponse(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+
+class OrganizationCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+    description: Optional[str] = Field(
+        default=None,
+        max_length=1000
+    )
+
+
+class OrganizationResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+class MemberCreate(BaseModel):
+    email: EmailStr
+    role: OrganizationRole = OrganizationRole.MEMBER
+
+
+class MemberResponse(BaseModel):
+    user_id: int
+    organization_id: int
+    role: OrganizationRole
+    joined_at: datetime
+    user: UserResponse
+
+    model_config = ConfigDict(from_attributes=True)
+
+class ProjectCreate(BaseModel):
+    name: str = Field(
+        min_length=2,
+        max_length=150
+    )
+
+    description: Optional[str] = Field(
+        default=None,
+        max_length=2000
+    )
+
+
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = Field(
+        default=None,
+        min_length=2,
+        max_length=150
+    )
+
+    description: Optional[str] = Field(
+        default=None,
+        max_length=2000
+    )
+
+
+class ProjectResponse(BaseModel):
+    id: int
+    organization_id: int
+    name: str
+    description: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+class TaskCreate(BaseModel):
+    title: str = Field(
+        min_length=2,
+        max_length=200
+    )
+
+    description: Optional[str] = Field(
+        default=None,
+        max_length=5000
+    )
+
+    assigned_to: Optional[int] = None
+
+    priority: TaskPriority = TaskPriority.MEDIUM
+
+    due_date: Optional[AwareDatetime] = None
+
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = Field(
+        default=None,
+        min_length=2,
+        max_length=200
+    )
+
+    description: Optional[str] = Field(
+        default=None,
+        max_length=5000
+    )
+
+    assigned_to: Optional[int] = None
+
+    status: Optional[TaskStatus] = None
+
+    priority: Optional[TaskPriority] = None
+
+    due_date: Optional[AwareDatetime] = None
+
+
+class TaskResponse(BaseModel):
+    id: int
+    project_id: int
+    title: str
+    description: Optional[str]
+    assigned_to: Optional[int]
+    created_by: Optional[int]
+    status: TaskStatus
+    priority: TaskPriority
+    due_date: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

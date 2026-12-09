@@ -9,6 +9,8 @@ from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.security import ALGORITHM
+from app.models import Membership, Project, Task
+from app.enums import OrganizationRole
 
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -45,3 +47,92 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+def get_organization_membership(
+    organization_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    membership = db.get(
+        Membership,
+        (current_user.id, organization_id)
+    )
+
+    if membership is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Organization not found"
+        )
+
+    return membership
+
+
+def require_manager(
+    membership: Membership
+):
+    if membership.role not in (
+        OrganizationRole.OWNER,
+        OrganizationRole.ADMIN
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient permissions"
+        )
+
+
+
+def get_project_access(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    project = db.get(Project, project_id)
+
+    if project is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    membership = db.get(
+        Membership,
+        (current_user.id, project.organization_id)
+    )
+
+    if membership is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    return project, membership
+
+
+def get_task_access(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    task = db.get(Task, task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    membership = db.get(
+        Membership,
+        (
+            current_user.id,
+            task.project.organization_id
+        )
+    )
+
+    if membership is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task, membership
