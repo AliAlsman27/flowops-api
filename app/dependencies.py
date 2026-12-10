@@ -1,7 +1,7 @@
 import jwt
 from jwt.exceptions import InvalidTokenError
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models import User, Membership, Project, Task, Comment
 from app.security import ALGORITHM
 from app.enums import OrganizationRole
+from app.services.rate_limit import check_rate_limit
 
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -30,7 +31,7 @@ def get_current_user(
     try:
         payload = jwt.decode(
             token,
-            settings.SECERET_KEY,
+            settings.SECRET_KEY,
             algorithms=[ALGORITHM],
             options={"require": ["sub", "exp"]}
         )
@@ -165,3 +166,19 @@ def get_comment_access(
         )
 
     return comment, membership
+
+def login_rate_limiter(request: Request):
+
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    key = f"flowops:rate_limit:login:{client_ip}"
+
+    check_rate_limit(
+        key=key,
+        limit=settings.login_rate_limit,
+        window=settings.login_rate_window_seconds
+    )

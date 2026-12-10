@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
-
 import jwt
 from pwdlib import PasswordHash
+import secrets
+import hashlib
 
 from app.config import settings
 
@@ -31,6 +32,15 @@ def create_access_token(user_id: int) -> str:
 
     return jwt.encode(
         payload,
-        settings.SECERET_KEY,
+        settings.SECRET_KEY,
         algorithm=ALGORITHM
     )
+
+def generate_refresh_token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
