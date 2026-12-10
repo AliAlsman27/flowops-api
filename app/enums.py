@@ -19,3 +19,17 @@ class TaskPriority(str, Enum):
     MEDIUM = "medium"
     HIGH = "high"
     URGENT = "urgent"
+
+
+class AuditAction(str, Enum):
+    CREATE = "create"
+    UPDATE = "update"
+    DELETE = "delete"
+
+
+class ResourceType(str, Enum):
+    ORGANIZATION = "organization"
+    MEMBERSHIP = "membership"
+    PROJECT = "project"
+    TASK = "task"
+    COMMENT = "comment"

@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.routers import auth, users, organizations, projects, tasks, comments 
+from app.routers import auth, users, organizations, projects, tasks, comments, audit_logs
 
 
 
@@ -19,6 +19,7 @@ app.include_router(organizations.router)
 app.include_router(projects.router)
 app.include_router(tasks.router)
 app.include_router(comments.router)
+app.include_router(audit_logs.router)
 
 @app.get("/")
 def root():

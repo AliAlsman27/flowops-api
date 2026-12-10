@@ -1,14 +1,14 @@
-from sqlalchemy import String, Boolean, DateTime, func
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import ForeignKey, Text
-from sqlalchemy import Enum as SAEnum
-from sqlalchemy.orm import relationship
+from sqlalchemy import String, Boolean, DateTime, func, ForeignKey, Text, Enum as SAEnum
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+
+
 
 from datetime import datetime
 from typing import Optional
 
 from app.database import Base
-from app.enums import OrganizationRole, TaskStatus, TaskPriority
+from app.enums import OrganizationRole, TaskStatus, TaskPriority, AuditAction, ResourceType
 
 class User(Base):
     __tablename__ = "users"
@@ -273,6 +273,65 @@ class Comment(Base):
 
     task: Mapped["Task"] = relationship(
         back_populates="comments"
+    )
+
+    user: Mapped[Optional["User"]] = relationship()
+
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True
+    )
+
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "organizations.id",
+            ondelete="CASCADE"
+        ),
+        index=True
+    )
+
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey(
+            "users.id",
+            ondelete="SET NULL"
+        ),
+        index=True
+    )
+
+    action: Mapped[AuditAction] = mapped_column(
+        SAEnum(
+            AuditAction,
+            name="audit_action",
+            values_callable=lambda items: [
+                item.value for item in items
+            ]
+        )
+    )
+
+    resource_type: Mapped[ResourceType] = mapped_column(
+        SAEnum(
+            ResourceType,
+            name="resource_type",
+            values_callable=lambda items: [
+                item.value for item in items
+            ]
+        )
+    )
+
+    resource_id: Mapped[int] = mapped_column()
+
+    changes: Mapped[Optional[dict]] = mapped_column(
+        JSONB,
+        nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
     )
 
     user: Mapped[Optional["User"]] = relationship()

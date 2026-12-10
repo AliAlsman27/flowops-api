@@ -17,6 +17,8 @@ from app.dependencies import (
     get_project_access,
     require_manager
 )
+from app.services.audit import create_audit_log
+from app.enums import AuditAction, ResourceType
 
 
 
@@ -45,6 +47,23 @@ def create_project(
     )
 
     db.add(project)
+    db.flush()
+
+    create_audit_log(
+        db=db,
+        organization_id=membership.organization_id,
+        user_id=membership.user_id,
+        action=AuditAction.CREATE,
+        resource_type=ResourceType.PROJECT,
+        resource_id=project.id,
+        changes={
+            "after": {
+                "name": project.name,
+                "description": project.description
+            }
+        }
+    )
+
     db.commit()
     db.refresh(project)
 
@@ -109,8 +128,33 @@ def update_project(
             detail="Name cannot be null"
         )
 
-    for key, value in updates.items():
-        setattr(project, key, value)
+    before = {
+    key: getattr(project, key)
+    for key in updates
+    if getattr(project, key) != updates[key]
+}
+
+    for key in before:
+        setattr(project, key, updates[key])
+
+    after = {
+        key: getattr(project, key)
+        for key in before
+    }
+
+    if before:
+        create_audit_log(
+            db=db,
+            organization_id=membership.organization_id,
+            user_id=membership.user_id,
+            action=AuditAction.UPDATE,
+            resource_type=ResourceType.PROJECT,
+            resource_id=project.id,
+            changes={
+                "before": before,
+                "after": after
+            }
+        )
 
     db.commit()
     db.refresh(project)
@@ -129,7 +173,23 @@ def delete_project(
 
     require_manager(membership)
 
+    create_audit_log(
+    db=db,
+    organization_id=membership.organization_id,
+    user_id=membership.user_id,
+    action=AuditAction.DELETE,
+    resource_type=ResourceType.PROJECT,
+    resource_id=project.id,
+    changes={
+        "before": {
+            "name": project.name,
+            "description": project.description
+            }
+        }
+    )
+
     db.delete(project)
     db.commit()
 
     return Response(status_code=204)
+

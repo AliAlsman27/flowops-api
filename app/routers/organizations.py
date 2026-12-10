@@ -10,6 +10,7 @@ from app.dependencies import (
     get_organization_membership
 )
 from app.enums import OrganizationRole
+from app.services.audit import create_audit_log, AuditAction, ResourceType
 
 
 router = APIRouter(
@@ -42,9 +43,24 @@ def create_organization(
     )
 
     db.add(membership)
+    db.refresh(organization)
+    create_audit_log(
+        db=db,
+        organization_id=membership.organization_id,
+        user_id=membership.user_id,
+        action=AuditAction.CREATE,
+        resource_type=ResourceType.ORGANIZATION,
+        resource_id=organization.id,
+        changes={
+            "after": {
+                "name": organization.name,
+                "description": organization.description
+                    }
+                }
+            )
 
     db.commit()
-    db.refresh(organization)
+    
 
     return organization
 
@@ -169,6 +185,20 @@ def add_member(
     )
 
     db.add(new_membership)
+    create_audit_log(
+    db=db,
+    organization_id=membership.organization_id,
+    user_id=membership.user_id,
+    action=AuditAction.CREATE,
+    resource_type=ResourceType.MEMBERSHIP,
+    resource_id=new_membership.user_id,
+    changes={
+        "after": {
+            "user_id": new_membership.user_id,
+            "role": new_membership.role
+            }
+        }
+    )
 
     try:
         db.commit()
@@ -246,6 +276,20 @@ def delete_member( user_id: int,
             models.Task.assigned_to == user_id
         )
         .values(assigned_to=None)
+    )
+    create_audit_log(
+    db=db,
+    organization_id=membership.organization_id,
+    user_id=membership.user_id,
+    action=AuditAction.DELETE,
+    resource_type=ResourceType.MEMBERSHIP,
+    resource_id=target.user_id,
+    changes={
+        "before": {
+            "user_id": target.user_id,
+            "role": target.role
+            }
+        }
     )
 
     db.delete(target)

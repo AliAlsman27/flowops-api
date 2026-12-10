@@ -5,7 +5,7 @@ from typing import Optional
 
 
 
-from app.enums import OrganizationRole, TaskStatus, TaskPriority
+from app.enums import OrganizationRole, TaskStatus, TaskPriority, AuditAction, ResourceType
 
 
 class UserCreate(BaseModel):
@@ -190,3 +190,19 @@ class CommentResponse(BaseModel):
     user: Optional[CommentAuthor]
 
     model_config = ConfigDict(from_attributes=True)
+
+class AuditLogResponse(BaseModel):
+    id: int
+    organization_id: int
+    user_id: Optional[int]
+    action: AuditAction
+    resource_type: ResourceType
+    resource_id: int
+    changes: Optional[dict]
+    created_at: datetime
+
+    user: Optional[CommentAuthor]
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

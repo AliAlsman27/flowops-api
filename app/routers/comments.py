@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import models, schemas
 from app.database import get_db
-from app.enums import OrganizationRole
+from app.enums import OrganizationRole, AuditAction, ResourceType
+from app.services.audit import create_audit_log
+
 
 from app.dependencies import (
     get_task_access,
@@ -42,6 +44,21 @@ def create_comment(
     )
 
     db.add(comment)
+    create_audit_log(
+            db=db,
+            organization_id=membership.organization_id,
+            user_id=membership.user_id,
+            action=AuditAction.CREATE,
+            resource_type=ResourceType.COMMENT,
+            resource_id=comment.id,
+            changes={
+                "after": {
+                    "task": task.id,
+                    "user_id": membership.user_id,
+                    "content": data.content 
+                        }
+                    }
+                )
     db.commit()
     db.refresh(comment)
 
@@ -91,6 +108,25 @@ def update_comment(
 
     comment.content = data.content
 
+    before = comment.content
+    after = data.content
+
+    if before:
+            create_audit_log(
+                db=db,
+                organization_id=membership.organization_id,
+                user_id=membership.user_id,
+                action=AuditAction.UPDATE,
+                resource_type=ResourceType.COMMENT,
+                resource_id=comment.id,
+                changes={
+                    "before": before,
+                    "after": after
+                }
+            )
+    
+        
+
     db.commit()
     db.refresh(comment)
 
@@ -120,6 +156,19 @@ def delete_comment(
             status_code=403,
             detail="Insufficient permissions"
         )
+    create_audit_log(
+                    db=db,
+                    organization_id=membership.organization_id,
+                    user_id=membership.user_id,
+                    action=AuditAction.UPDATE,
+                    resource_type=ResourceType.COMMENT,
+                    resource_id=comment.id,
+                    changes={
+                        "before":{
+                            "content": comment.content
+                        } 
+                    }
+                )
 
     db.delete(comment)
     db.commit()

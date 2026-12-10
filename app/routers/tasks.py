@@ -17,7 +17,9 @@ from app.database import get_db
 from app.enums import (
     TaskStatus,
     TaskPriority,
-    OrganizationRole
+    OrganizationRole,
+    AuditAction,
+    ResourceType
 )
 
 from app.dependencies import (
@@ -25,6 +27,7 @@ from app.dependencies import (
     get_task_access,
     require_manager
 )
+from app.services.audit import create_audit_log
 
 
 router = APIRouter(
@@ -79,6 +82,24 @@ def create_task(
     )
 
     db.add(task)
+    db.flush()
+
+    create_audit_log(
+        db=db,
+        organization_id=membership.organization_id,
+        user_id=membership.user_id,
+        action=AuditAction.CREATE,
+        resource_type=ResourceType.TASK,
+        resource_id=task.id,
+        changes={
+            "after": {
+                "title": task.title,
+                "status": task.status,
+                "priority": task.priority,
+                "assigned_to": task.assigned_to
+            }
+        }
+    )
     db.commit()
     db.refresh(task)
 
@@ -194,8 +215,33 @@ def update_task(
             db
         )
 
-    for key, value in updates.items():
-        setattr(task, key, value)
+    before = {
+    key: getattr(task, key)
+    for key in updates
+    if getattr(task, key) != updates[key]
+}
+
+    for key in before:
+        setattr(task, key, updates[key])
+
+    after = {
+        key: getattr(task, key)
+        for key in before
+    }
+
+    if before:
+        create_audit_log(
+            db=db,
+            organization_id=membership.organization_id,
+            user_id=membership.user_id,
+            action=AuditAction.UPDATE,
+            resource_type=ResourceType.TASK,
+            resource_id=task.id,
+            changes={
+                "before": before,
+                "after": after
+            }
+        )
 
     db.commit()
     db.refresh(task)
@@ -213,6 +259,22 @@ def delete_task(
     task, membership = access
 
     require_manager(membership)
+
+    create_audit_log(
+    db=db,
+    organization_id=membership.organization_id,
+    user_id=membership.user_id,
+    action=AuditAction.DELETE,
+    resource_type=ResourceType.TASK,
+    resource_id=task.id,
+    changes={
+        "before": {
+            "title": task.title,
+            "status": task.status,
+            "assigned_to": task.assigned_to
+            }
+        }
+    )
 
     db.delete(task)
     db.commit()
