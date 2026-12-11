@@ -19,6 +19,14 @@ from app.dependencies import (
 )
 from app.services.audit import create_audit_log
 from app.enums import AuditAction, ResourceType
+from app.services.cache import (
+    get_cache,
+    set_cache,
+    delete_cache_pattern,
+    invalidate_project_cache
+
+    
+)
 
 
 
@@ -67,6 +75,10 @@ def create_project(
     db.commit()
     db.refresh(project)
 
+    invalidate_project_cache(
+    membership.organization_id
+    )
+
     return project
 
 @router.get(
@@ -74,6 +86,7 @@ def create_project(
     response_model=list[schemas.ProjectResponse]
 )
 def get_projects(
+    response: Response,
     membership: models.Membership = Depends(
         get_organization_membership
     ),
@@ -81,6 +94,19 @@ def get_projects(
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0)
 ):
+    cache_key = (
+        f"flowops:org:{membership.organization_id}"
+        f":projects:{limit}:{offset}"
+    )
+
+    # 1. Check Redis
+    cached_data = get_cache(cache_key)
+
+    if cached_data is not None:
+        response.headers["X-Cache"] = "HIT"
+        return cached_data
+
+    # 2. Query PostgreSQL
     statement = (
         select(models.Project)
         .where(
@@ -92,7 +118,21 @@ def get_projects(
         .offset(offset)
     )
 
-    return db.scalars(statement).all()
+    projects = db.scalars(statement).all()
+
+    # 3. Convert ORM objects into response data
+    result = [
+        schemas.ProjectResponse.model_validate(project)
+        .model_dump(mode="json")
+        for project in projects
+    ]
+
+    # 4. Save the response in Redis
+    set_cache(cache_key, result)
+
+    response.headers["X-Cache"] = "MISS"
+
+    return result
 
 @router.get(
     "/projects/{project_id}",
@@ -159,6 +199,12 @@ def update_project(
     db.commit()
     db.refresh(project)
 
+    invalidate_project_cache(
+    membership.organization_id
+    )
+
+    
+
     return project
 
 @router.delete(
@@ -190,6 +236,10 @@ def delete_project(
 
     db.delete(project)
     db.commit()
+
+    invalidate_project_cache(
+    membership.organization_id
+    )
 
     return Response(status_code=204)
 
